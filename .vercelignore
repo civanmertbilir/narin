@@ -1,0 +1,7 @@
+.git
+.playwright-cli
+.vscode
+backend
+data
+output
+*.log

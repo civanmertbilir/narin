@@ -2751,6 +2751,11 @@ function initCoachPanel() {
                     passwordInfo.innerText = 'Çok fazla yanlış deneme. ' + untilText + ' saatine kadar bekleyin.';
                     passwordInfo.classList.remove('hidden');
                 }
+            } else if (auth.reason === 'api_offline') {
+                if (passwordInfo) {
+                    passwordInfo.innerText = 'Sunucuya ulaÅŸÄ±lamadÄ±. CanlÄ± yayÄ±nda ise Vercel ortam deÄŸiÅŸkenlerini ve /api fonksiyonlarÄ±nÄ± kontrol et.';
+                    passwordInfo.classList.remove('hidden');
+                }
             } else if (passwordError) {
                 passwordError.classList.remove('hidden');
             }
@@ -2789,10 +2794,27 @@ function launchOSYMConfetti() {
 }
 
 // ======================== API Layer ========================
+function isPrivateNetworkHost(host) {
+    if (!host) return false;
+    if (host === 'localhost' || host === '127.0.0.1') return true;
+    if (/\.local$/i.test(host)) return true;
+    if (!/^\d+\.\d+\.\d+\.\d+$/.test(host)) return false;
+    if (/^10\./.test(host)) return true;
+    if (/^192\.168\./.test(host)) return true;
+    var match = host.match(/^172\.(\d{1,2})\./);
+    if (!match) return false;
+    var secondOctet = Number(match[1]);
+    return secondOctet >= 16 && secondOctet <= 31;
+}
+
 function resolveApiBase() {
     var stored = '';
     try { stored = localStorage.getItem('p3CoachApiBase') || ''; } catch (e) { stored = ''; }
     if (stored) return stored.replace(/\/$/, '');
+
+    if (typeof window !== 'undefined' && window.__P3_COACH_CONFIG__ && window.__P3_COACH_CONFIG__.apiBase) {
+        return String(window.__P3_COACH_CONFIG__.apiBase).replace(/\/$/, '');
+    }
 
     var queryMatch = typeof window !== 'undefined' && window.location && window.location.search
         ? window.location.search.match(/[?&]apiBase=([^&]+)/)
@@ -2810,7 +2832,8 @@ function resolveApiBase() {
         var proto = window.location.protocol;
         var isLocalHost = host === 'localhost' || host === '127.0.0.1';
         if (isLocalHost) return proto + '//localhost:8080/api';
-        return proto + '//' + host + ':8080/api';
+        if (isPrivateNetworkHost(host)) return proto + '//' + host + ':8080/api';
+        return window.location.origin.replace(/\/$/, '') + '/api';
     }
 
     return 'http://localhost:8080/api';
@@ -2824,17 +2847,26 @@ var API_RETRY_COOLDOWN_MS = 4000;
 async function apiCall(path, method, body, options) {
     var optsInput = options || {};
     var force = !!optsInput.force;
+    var timeoutMs = typeof optsInput.timeoutMs === 'number' && optsInput.timeoutMs > 0 ? optsInput.timeoutMs : 9000;
     var now = Date.now();
     if (!force && API_AVAILABLE === false && now - API_LAST_FAILURE_AT < API_RETRY_COOLDOWN_MS) return null;
+    var timeoutId = null;
+    var controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
     try {
         var opts = { method: method || 'GET', headers: { 'Content-Type': 'application/json' } };
         if (body) opts.body = JSON.stringify(body);
+        if (controller) {
+            opts.signal = controller.signal;
+            timeoutId = setTimeout(function () { controller.abort(); }, timeoutMs);
+        }
         var res = await fetch(API_BASE + path, opts);
+        if (timeoutId) clearTimeout(timeoutId);
         if (!res.ok) throw new Error('API error ' + res.status);
         API_AVAILABLE = true;
         API_LAST_FAILURE_AT = 0;
         return await res.json();
     } catch (e) {
+        if (timeoutId) clearTimeout(timeoutId);
         API_AVAILABLE = false;
         API_LAST_FAILURE_AT = Date.now();
         return null;
@@ -2847,7 +2879,7 @@ async function authenticateCoachPassword(password) {
     if (result && result.reason === 'blocked') return { ok: false, reason: 'blocked', blockedUntil: result.blockedUntil || '' };
     if (API_AVAILABLE === false) {
         if (password === OFFLINE_COACH_PASSWORD) return { ok: true, reason: 'offline_mode' };
-        return { ok: false, reason: 'invalid_password' };
+        return { ok: false, reason: 'api_offline' };
     }
     return { ok: false, reason: 'invalid_password' };
 }
