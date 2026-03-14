@@ -1,0 +1,12 @@
+.playwright-cli/
+.vscode/
+output/
+data/
+backend/data/
+backend/target/
+backend/cp.txt
+backend/DebugAiChat.java
+backend/DebugAiChat.class
+backend/hs_err_pid*.log
+backend/replay_pid*.log
+*.log

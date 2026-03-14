@@ -1,0 +1,16 @@
+{
+  "name": "Narin P3 Motivasyon Asistanı",
+  "short_name": "Narin P3",
+  "start_url": ".",
+  "display": "standalone",
+  "background_color": "#f4f4f5",
+  "theme_color": "#b30000",
+  "lang": "tr",
+  "icons": [
+    {
+      "src": "assets/icon.svg",
+      "type": "image/svg+xml",
+      "sizes": "any"
+    }
+  ]
+}

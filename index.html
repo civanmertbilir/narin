@@ -1,0 +1,948 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="P3 Coach">
+    <title>KPSS P3 Dark Coach</title>
+    <link rel="icon" type="image/svg+xml" href="assets/favicon.svg?v=1">
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Playfair+Display:ital,wght@1,600&display=swap" rel="stylesheet">
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Local CSS -->
+    <link rel="stylesheet" href="styles.css?v=20260314f">
+</head>
+<body>
+    <div id="immersive-stage" class="immersive-stage" aria-hidden="true">
+        <div id="immersive-media" class="immersive-media"></div>
+        <div class="immersive-stage-overlay"></div>
+        <div class="immersive-stage-grain"></div>
+    </div>
+
+    <!-- Welcome Screen Overlay -->
+    <div id="welcome-overlay" class="welcome-overlay">
+        <div class="welcome-content">
+            <div class="welcome-crown">👑</div>
+            <h1 id="welcome-greeting" class="welcome-greeting">İyi Çalışmalar</h1>
+            <p class="welcome-name">Narin</p>
+            <div class="welcome-subtitle">P3 Coach hazır. Bugünün planını birlikte netleştirelim.</div>
+        </div>
+    </div>
+
+    <!-- Emergency Breathe Overlay -->
+    <div id="breathe-overlay" class="breathe-overlay hidden">
+        <div class="breathe-circle"></div>
+        <p class="breathe-text">1 yıl sonra memurluk kartını boynuna taktığında bu zor anı gülerek hatırlayacaksın. Şimdi nefes al ve devam et!</p>
+    </div>
+
+    <!-- Badge Notification Overlay -->
+    <div id="badge-notification" class="badge-notification-overlay hidden">
+        <div class="badge-notif-content">
+            <div class="badge-notif-glow"></div>
+            <div class="badge-notif-icon" id="badge-notif-icon">🏆</div>
+            <h2 class="badge-notif-title">Yeni Rozet Kazandın!</h2>
+            <p class="badge-notif-name" id="badge-notif-name"></p>
+            <p class="badge-notif-desc" id="badge-notif-desc"></p>
+            <div class="badge-notif-xp" id="badge-notif-xp">+50 XP</div>
+            <button class="primary-btn mt-3" id="badge-notif-close">Harika!</button>
+        </div>
+    </div>
+
+    <!-- Confetti Container -->
+    <div id="confetti-container" class="confetti-container hidden"></div>
+
+    <!-- Coach Panel Modal -->
+    <div id="coach-panel-modal" class="modal-overlay hidden">
+        <div class="modal-content glass-panel coach-panel coach-panel-full">
+            <div class="coach-panel-header">
+                <h3><i class="fa-solid fa-user-shield text-red"></i> Civan'ın Kontrol Merkezi</h3>
+                <button id="close-coach-panel" class="chat-close-btn"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <!-- Password Gate -->
+            <div id="coach-password-gate">
+                <p class="text-gray mb-3">Bu alan sadece koç içindir. Şifreyi girin:</p>
+                <div class="input-group">
+                    <input type="password" id="coach-password-input" placeholder="Şifre...">
+                    <button id="coach-password-btn" class="primary-btn">Giriş</button>
+                </div>
+                <p id="coach-password-error" class="text-red text-sm mt-2 hidden">Yanlış şifre!</p>
+                <p id="coach-password-info" class="text-gray text-sm mt-2 hidden"></p>
+            </div>
+            <!-- Panel Content (Hidden until password) -->
+            <div id="coach-panel-content" class="hidden">
+                <!-- Tab Navigation -->
+                <div class="coach-tabs mb-3">
+                    <button class="coach-tab active" data-coach-tab="hedef"><i class="fa-solid fa-bullseye"></i> Hedef</button>
+                    <button class="coach-tab" data-coach-tab="video-ekle"><i class="fa-solid fa-video"></i> Video Ata</button>
+                    <button class="coach-tab" data-coach-tab="izleme"><i class="fa-solid fa-chart-pie"></i> İzleme</button>
+                </div>
+
+                <!-- Tab: Hedef -->
+                <div class="coach-tab-pane active" id="coach-tab-hedef">
+                    <div class="mb-4">
+                        <label class="d-block mb-1 text-sm text-gray">Günün Hedefi (Ana ekranda görünecek)</label>
+                        <textarea id="coach-goal-input" placeholder="Bugünün hedefini yaz..."></textarea>
+                    </div>
+                    <button id="coach-save-goal" class="primary-btn fluid"><i class="fa-solid fa-save"></i> Kaydet &amp; Güncelle</button>
+                    <p id="coach-save-feedback" class="text-green text-sm text-center mt-2 hidden">✓ Hedef güncellendi!</p>
+                </div>
+
+                <!-- Tab: Görev Ekle -->
+                <div class="coach-tab-pane" id="coach-tab-video-ekle">
+                    <div class="mb-3">
+                        <label class="d-block mb-1 text-sm text-gray"><i class="fa-solid fa-heading text-red"></i> Görev Adı</label>
+                        <input type="text" id="coach-gorev-adi" placeholder="Örn: İnkılap Tarihi Video 4">
+                    </div>
+                    <div class="coach-form-grid mb-3">
+                        <div>
+                            <label class="d-block mb-1 text-sm text-gray"><i class="fa-solid fa-flag text-red"></i> Öncelik</label>
+                            <select id="coach-gorev-priority" class="select-input">
+                                <option value="high">Yüksek</option>
+                                <option value="medium" selected>Orta</option>
+                                <option value="low">Düşük</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="d-block mb-1 text-sm text-gray"><i class="fa-solid fa-calendar-day text-red"></i> Teslim Tarihi</label>
+                            <input type="date" id="coach-gorev-due-date">
+                        </div>
+                    </div>
+                    <button id="coach-gorev-ekle-btn" class="primary-btn fluid"><i class="fa-solid fa-plus"></i> Ekle</button>
+                    <p id="coach-gorev-feedback" class="text-green text-sm text-center mt-2 hidden">✓ Görev Narin'e atandı!</p>
+                    <h4 class="text-gray text-sm mt-4 mb-2"><i class="fa-solid fa-clock-rotate-left text-red"></i> Atanan Görev Geçmişi</h4>
+                    <div id="coach-video-history" class="coach-list"></div>
+                </div>
+
+                <!-- Tab: İzleme -->
+                <div class="coach-tab-pane" id="coach-tab-izleme">
+                    <div class="coach-stats-grid mb-4">
+                        <div class="coach-stat"><span class="coach-stat-val" id="coach-stat-deneme">0</span><span class="coach-stat-label">Deneme</span></div>
+                        <div class="coach-stat"><span class="coach-stat-val" id="coach-stat-soru">0</span><span class="coach-stat-label">Soru</span></div>
+                        <div class="coach-stat"><span class="coach-stat-val" id="coach-stat-cozulen">0</span><span class="coach-stat-label">Çözülen</span></div>
+                        <div class="coach-stat"><span class="coach-stat-val" id="coach-stat-video">0</span><span class="coach-stat-label">İzlenen Video</span></div>
+                    </div>
+                    <h4 class="text-gray text-sm mb-2"><i class="fa-solid fa-file-alt text-red"></i> Son Deneme Sonuçları</h4>
+                    <div id="coach-deneme-list" class="coach-list mb-4"></div>
+                    <h4 class="text-gray text-sm mb-2"><i class="fa-solid fa-piggy-bank text-red"></i> Kumbaradaki Sorular</h4>
+                    <div id="coach-soru-list" class="coach-list"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Layout Wrapper -->
+    <div class="app-layout">
+
+        <!-- Sidebar / Bottom Nav -->
+        <nav class="navbar">
+            <div class="nav-brand" id="nav-brand-logo">
+                <i class="fa-solid fa-crown"></i>
+                <span>P3 Coach</span>
+                <div class="nav-level-badge" id="nav-level-badge" title="Seviye">
+                    <i class="fa-solid fa-star"></i>
+                    <span id="nav-level-text">1</span>
+                </div>
+            </div>
+            <ul class="nav-links">
+                <li class="nav-item active" data-target="dashboard">
+                    <i class="fa-solid fa-chart-line"></i><span>Analiz</span>
+                </li>
+                <li class="nav-item" data-target="roadmap">
+                    <i class="fa-solid fa-map-location-dot"></i><span>Hedef</span>
+                </li>
+                <li class="nav-item" data-target="kanban">
+                    <i class="fa-solid fa-piggy-bank"></i><span>Kumbaram</span>
+                </li>
+                <li class="nav-item" data-target="focus">
+                    <i class="fa-solid fa-stopwatch"></i><span>Odak</span>
+                </li>
+                <li class="nav-item" data-target="badges">
+                    <i class="fa-solid fa-trophy"></i><span>Rozetler</span>
+                </li>
+            </ul>
+        </nav>
+
+        <!-- Main Content Area -->
+        <main class="main-content">
+
+            <!-- TAB 1: Dashboard -->
+            <section id="dashboard" class="tab-pane active fade-in" style="display:block;">
+                <!-- Top Counter -->
+                <div class="countdown-container">
+                    <h2 class="romantic-font">Aynı Şehirde Uyanmaya Kalan Gün</h2>
+                    <div class="countdown-value" id="days-counter">124</div>
+                </div>
+
+                <!-- Motivation Quote -->
+                <div class="motivation-quote">
+                    <i class="fa-solid fa-quote-left quote-icon"></i>
+                    <p id="daily-quote">Başarı, her gün tekrarlanan küçük çabaların toplamıdır.</p>
+                </div>
+
+                <div class="glass-panel mood-panel">
+                    <div class="d-flex-between align-center mood-panel-header">
+                        <div>
+                            <h3 class="panel-title"><i class="fa-solid fa-heart-pulse text-red"></i> Ruh Hali</h3>
+                            <p class="text-gray text-sm">Bugünkü enerjini seç, uygulama seni aynı halde hatırlasın.</p>
+                        </div>
+                        <span class="mood-state-text" id="mood-state-text">Dengede</span>
+                    </div>
+                    <div class="mood-options" id="mood-options">
+                        <button class="mood-btn" type="button" data-mood="tired">Yorgun</button>
+                        <button class="mood-btn" type="button" data-mood="steady">Dengede</button>
+                        <button class="mood-btn" type="button" data-mood="motivated">Motiveli</button>
+                        <button class="mood-btn" type="button" data-mood="locked">Derin Odak</button>
+                    </div>
+                    <p class="text-gray text-sm mt-2" id="mood-purpose-text">Ruh haline göre öneriler ve sohbet tonu uyarlanır.</p>
+                </div>
+
+                <div class="glass-panel utility-panel">
+                    <div class="utility-panel-header">
+                        <h3 class="panel-title"><i class="fa-solid fa-toolbox text-red"></i> Akıllı Araçlar</h3>
+                        <p class="text-gray text-sm">Kurulum, veri yedekleme ve tema yönetimi.</p>
+                    </div>
+                    <div class="utility-actions">
+                        <button id="pwa-install-btn" class="secondary-btn btn-sm" style="display:none;">
+                            <i class="fa-solid fa-download"></i> Uygulamayı Yükle
+                        </button>
+                        <button id="export-state-btn" class="secondary-btn btn-sm">
+                            <i class="fa-solid fa-file-export"></i> Veriyi Dışa Aktar
+                        </button>
+                        <button id="import-state-btn" class="secondary-btn btn-sm">
+                            <i class="fa-solid fa-file-import"></i> Veriyi İçe Aktar
+                        </button>
+                        <input id="import-state-input" type="file" accept="application/json" hidden>
+                    </div>
+                    <div class="theme-editor mt-3">
+                        <label class="d-block mb-1 text-sm text-gray">Tema Ön Ayarı</label>
+                        <div class="theme-controls">
+                            <select id="theme-preset-select" class="select-input">
+                                <option value="default">Klasik Kırmızı</option>
+                                <option value="ocean">Okyanus</option>
+                                <option value="sunset">Gün Batımı</option>
+                                <option value="emerald">Zümrüt</option>
+                                <option value="mono">Monokrom</option>
+                            </select>
+                            <input id="theme-accent-picker" type="color" value="#e50914" aria-label="Vurgu rengi">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Coach Target -->
+                <div class="coach-target-card glowing-border">
+                    <div class="card-header">
+                        <i class="fa-solid fa-bullseye"></i> Civan'dan Bugünün Hedefi
+                    </div>
+                    <div class="card-body" id="coach-daily-goal">
+                        Bugün Türkçe'de 2 dilbilgisi denemesi tamamlanacak.
+                    </div>
+                </div>
+
+                <!-- Exam Stats Mini Cards -->
+                <div class="exam-stats-grid">
+                    <div class="glass-panel stat-card">
+                        <i class="fa-solid fa-chart-bar text-red"></i>
+                        <div class="stat-label">Ortalama Net</div>
+                        <div class="stat-value" id="stat-avg-net">--</div>
+                    </div>
+                    <div class="glass-panel stat-card">
+                        <i class="fa-solid fa-arrow-up text-green"></i>
+                        <div class="stat-label">En Yüksek Net</div>
+                        <div class="stat-value" id="stat-max-net">--</div>
+                    </div>
+                    <div class="glass-panel stat-card">
+                        <i class="fa-solid fa-arrow-down text-yellow"></i>
+                        <div class="stat-label">En Düşük Net</div>
+                        <div class="stat-value" id="stat-min-net">--</div>
+                    </div>
+                    <div class="glass-panel stat-card">
+                        <i class="fa-solid fa-file-alt text-red"></i>
+                        <div class="stat-label">Toplam Deneme</div>
+                        <div class="stat-value" id="stat-total-exam">0</div>
+                    </div>
+                </div>
+
+                <!-- Add Exam Result Button -->
+                <div class="text-center mb-4">
+                    <button id="add-exam-btn" class="primary-btn"><i class="fa-solid fa-plus"></i> Deneme Sonucu Ekle</button>
+                </div>
+
+                <!-- Charts Grid -->
+                <div class="charts-grid">
+                    <div class="glass-panel text-center">
+                        <h3 class="panel-title">Branş Netleri Alanı</h3>
+                        <div class="chart-wrapper">
+                            <canvas id="radarChart"></canvas>
+                        </div>
+                    </div>
+                    <div class="glass-panel text-center">
+                        <h3 class="panel-title">Deneme Gidişatı</h3>
+                        <div class="chart-wrapper">
+                            <canvas id="lineChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Bottom Dashboard Grid -->
+                <div class="bottom-dash-grid">
+                    <!-- Habit Tracker -->
+                    <div class="glass-panel habit-panel">
+                        <h3 class="panel-title text-center">Zinciri Kırma (Son 30 Gün)</h3>
+                        <div class="habit-grid" id="habit-grid"></div>
+                        <button id="habit-btn" class="primary-btn fluid mt-3">Bugünün Soru Hedefini Tamamladım <i class="fa-solid fa-fire"></i></button>
+                    </div>
+                    <!-- Small Stats -->
+                    <div class="glass-panel d-flex-center flex-column">
+                        <i class="fa-solid fa-clock-rotate-left text-red fa-3x mb-2"></i>
+                        <h4 class="text-gray text-uppercase text-sm">Toplam Odak Süresi</h4>
+                        <div class="metric-value"><span id="total-focus-time">0</span> dk</div>
+                    </div>
+                </div>
+
+                <!-- Daily Tasks Panel -->
+                <div class="glass-panel daily-tasks-panel mt-4">
+                    <div class="daily-tasks-header">
+                        <div>
+                            <h3 class="panel-title"><i class="fa-solid fa-list-check text-red"></i> Günlük Görevler</h3>
+                            <div class="streak-badge" id="streak-badge">
+                                <i class="fa-solid fa-fire"></i> <span id="streak-count">0</span> gün ard arda
+                            </div>
+                            <div class="task-missed-alert hidden" id="task-missed-alert">
+                                <i class="fa-solid fa-triangle-exclamation"></i> <span id="task-missed-count">0</span> görev kaçırıldı
+                            </div>
+                        </div>
+                        <button id="add-task-btn" class="secondary-btn btn-sm"><i class="fa-solid fa-plus"></i> Görev Ekle</button>
+                    </div>
+                    <div class="task-progress-container mt-2 mb-3">
+                        <div class="task-progress-bar">
+                            <div class="task-progress-fill" id="task-progress-fill" style="width:0%"></div>
+                        </div>
+                        <span class="task-progress-text" id="task-progress-text">0%</span>
+                    </div>
+                    <div class="task-list" id="task-list"></div>
+                </div>
+
+                <!-- Civan'ın Atadığı Görevler -->
+                <div class="glass-panel video-gorev-panel mt-4">
+                    <div class="d-flex-between align-center mb-3">
+                        <h3 class="panel-title"><i class="fa-solid fa-clipboard-list text-red"></i> Civan'ın Atadığı Görevler</h3>
+                        <span class="count-badge" id="civan-gorev-count">0</span>
+                    </div>
+                    <p class="text-gray text-sm mb-3">Koçun sana atadığı görevleri tamamla!</p>
+                    <div id="civan-gorev-list" class="video-gorev-list"></div>
+                    <div id="civan-gorev-empty" class="text-center text-gray text-sm" style="padding:2rem 0;">
+                        <i class="fa-solid fa-check-circle text-green" style="font-size:2rem;opacity:0.3;"></i>
+                        <p class="mt-2">Henüz atanmış görev yok.</p>
+                    </div>
+                </div>
+
+                <!-- Sanal Civan Chat Toggle -->
+                <button id="chat-toggle-btn" class="chat-toggle-btn" title="Sanal Civan ile Sohbet">
+                    <i class="fa-solid fa-comment-dots"></i>
+                </button>
+
+                <!-- Sanal Civan Chat Window -->
+                <div id="chat-window" class="chat-window hidden">
+                    <div class="chat-header">
+                        <div class="chat-header-info">
+                            <div class="chat-avatar"><i class="fa-solid fa-robot"></i></div>
+                            <div>
+                                <div class="chat-header-name">Sanal Civan</div>
+                                <div class="chat-header-status">Ben buradayım, birlikte toparlarız</div>
+                            </div>
+                        </div>
+                        <div class="chat-header-actions">
+                            <button id="chat-clear-btn" class="chat-header-btn" title="Sohbeti temizle"><i class="fa-solid fa-rotate-left"></i></button>
+                            <button id="chat-close-btn" class="chat-close-btn" title="Kapat"><i class="fa-solid fa-xmark"></i></button>
+                        </div>
+                    </div>
+                    <div class="chat-messages" id="chat-messages">
+                        <div class="chat-bubble bot">
+                            <div class="chat-bubble-name">Sanal Civan</div>
+                            <p>Canım, neye sıkıştıysan bana yaz. Birlikte sakin sakin çözeriz.</p>
+                        </div>
+                    </div>
+                    <div class="chat-suggestions" id="chat-suggestions">
+                        <button class="chat-suggestion-btn" type="button" data-prompt="Bugün için kısa plan çıkar">Bugün planı</button>
+                        <button class="chat-suggestion-btn" type="button" data-prompt="Nasıl ezberlemeliyim?">Ezber yöntemi</button>
+                        <button class="chat-suggestion-btn" type="button" data-prompt="Matematikte nereden başlamalıyım?">Matematik başlangıcı</button>
+                    </div>
+                    <div class="chat-input-area">
+                        <input type="text" class="chat-input" id="chat-input" placeholder="Mesajınızı yazın...">
+                        <button class="chat-send-btn" id="chat-send-btn"><i class="fa-solid fa-paper-plane"></i></button>
+                    </div>
+                </div>
+
+                <!-- Emergency Button -->
+                <button id="emergency-btn" class="emergency-btn shadow-red" title="Acil Durum (Nefes Al)">
+                    <i class="fa-solid fa-heart-pulse"></i>
+                </button>
+            </section>
+
+            <!-- TAB 2: Roadmap -->
+            <section id="roadmap" class="tab-pane" style="display:none;">
+                <header class="tab-header">
+                    <h2>Kariyer ve Hayal Haritası</h2>
+                    <p class="text-gray">Ortalama netine göre adımlar açılacak. Düzenli ilerlemeye odaklan.</p>
+                </header>
+
+                <div class="glass-panel mb-4 text-center">
+                    <label>Şu anki Net Ortalamanızı Girin (Temsili Kayıt):</label>
+                    <div class="input-group mt-2" style="max-width: 300px; margin: 0 auto;">
+                        <input type="number" id="current-net-input" min="0" max="120" placeholder="Örn: 75">
+                        <button id="save-net-btn" class="primary-btn">Kaydet</button>
+                    </div>
+                </div>
+
+                <div class="timeline-container relative">
+                    <div class="timeline-line"></div>
+                    <div id="position-indicator" class="position-indicator text-red shadow-red">
+                        <i class="fa-solid fa-location-dot fa-2x"></i>
+                        <span class="pulse-ring"></span>
+                    </div>
+                    <div class="timeline-stops" id="timeline-stops">
+                        <!-- Stop 1: 40 Net -->
+                        <div class="timeline-stop left" data-required-net="40">
+                            <div class="stop-dot">40</div>
+                            <div class="stop-content">
+                                <h3>İlk Maaşla Kahve Makinesi ☕</h3>
+                                <div class="flip-card locked">
+                                    <div class="flip-card-inner">
+                                        <div class="flip-card-front d-flex-center">
+                                            <i class="fa-solid fa-lock fa-3x locked-icon"></i>
+                                            <div class="unlocked-image" style="background-image: url('https://images.unsplash.com/photo-1509042239860-f550ce710b93?auto=format&fit=crop&q=80&w=400');"></div>
+                                        </div>
+                                        <div class="flip-card-back d-flex-center text-center p-3">
+                                            <p>"İlk maaşınla o kahve makinesini alıp her sabah keyifle yudumladığını hayal et!"</p>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <!-- Stop 2: 50 Net -->
+                        <div class="timeline-stop right mt-negative" data-required-net="50">
+                            <div class="stop-dot">50</div>
+                            <div class="stop-content">
+                                <h3>O Çok İstenen Çanta 👜</h3>
+                                <div class="flip-card locked">
+                                    <div class="flip-card-inner">
+                                        <div class="flip-card-front d-flex-center">
+                                            <i class="fa-solid fa-lock fa-3x locked-icon"></i>
+                                            <div class="unlocked-image" style="background-image: url('https://images.unsplash.com/photo-1548036328-c9fa89d128fa?auto=format&fit=crop&q=80&w=400');"></div>
+                                        </div>
+                                        <div class="flip-card-back d-flex-center text-center p-3">
+                                            <p>"Hayalindeki çantayı kendi paranla aldığın günü düşün, yaklaşıyor!"</p>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <!-- Stop 3: 60 Net -->
+                        <div class="timeline-stop left mt-negative" data-required-net="60">
+                            <div class="stop-dot">60</div>
+                            <div class="stop-content">
+                                <h3>iPhone Durağı 📱</h3>
+                                <div class="flip-card locked">
+                                    <div class="flip-card-inner">
+                                        <div class="flip-card-front d-flex-center">
+                                            <i class="fa-solid fa-lock fa-3x locked-icon"></i>
+                                            <div class="unlocked-image" style="background-image: url('https://images.unsplash.com/photo-1510557880182-3d4d3cba35a5?auto=format&fit=crop&q=80&w=400');"></div>
+                                        </div>
+                                        <div class="flip-card-back d-flex-center text-center p-3">
+                                            <p>"O çok istediğin telefona az kaldı, netler artıyor!"</p>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <!-- Stop 4: 70 Net -->
+                        <div class="timeline-stop right mt-negative" data-required-net="70">
+                            <div class="stop-dot">70</div>
+                            <div class="stop-content">
+                                <h3>Dyson Saç Şekillendirici 💇‍♀️</h3>
+                                <div class="flip-card locked">
+                                    <div class="flip-card-inner">
+                                        <div class="flip-card-front d-flex-center">
+                                            <i class="fa-solid fa-lock fa-3x locked-icon"></i>
+                                            <div class="unlocked-image" style="background-image: url('https://images.unsplash.com/photo-1522337360788-8b13dee7a37e?auto=format&fit=crop&q=80&w=400');"></div>
+                                        </div>
+                                        <div class="flip-card-back d-flex-center text-center p-3">
+                                            <p>"O Dyson'ı kendi maaşınla aldığın gün ne kadar harika olacak!"</p>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <!-- Stop 5: 75 Net -->
+                        <div class="timeline-stop left mt-negative" data-required-net="75">
+                            <div class="stop-dot">75</div>
+                            <div class="stop-content">
+                                <h3>Beraber Çıkılacak İlk Tatil 🏖️</h3>
+                                <div class="flip-card locked">
+                                    <div class="flip-card-inner">
+                                        <div class="flip-card-front d-flex-center">
+                                            <i class="fa-solid fa-lock fa-3x locked-icon"></i>
+                                            <div class="unlocked-image" style="background-image: url('https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&q=80&w=400');"></div>
+                                        </div>
+                                        <div class="flip-card-back d-flex-center text-center p-3">
+                                            <p>"Bu hedef, düzenli çalışmanın somut ödülü olacak."</p>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <!-- Stop 6: 80 Net -->
+                        <div class="timeline-stop right mt-negative" data-required-net="80">
+                            <div class="stop-dot">80</div>
+                            <div class="stop-content">
+                                <h3>Sürpriz Yurtdışı Turu ✈️</h3>
+                                <div class="flip-card locked">
+                                    <div class="flip-card-inner">
+                                        <div class="flip-card-front d-flex-center">
+                                            <i class="fa-solid fa-lock fa-3x locked-icon"></i>
+                                            <div class="unlocked-image" style="background-image: url('https://images.unsplash.com/photo-1499856871958-5b9627545d1a?auto=format&fit=crop&q=80&w=400');"></div>
+                                        </div>
+                                        <div class="flip-card-back d-flex-center text-center p-3">
+                                            <p>"Paris'te, Roma'da ya da Barcelona'da el ele yürüdüğümüz o günler çok yakın!"</p>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <!-- Stop 7: 90 Net -->
+                        <div class="timeline-stop left mt-negative" data-required-net="90">
+                            <div class="stop-dot">90</div>
+                            <div class="stop-content">
+                                <h3>Kırmızı Peugeot 3008 🚗</h3>
+                                <div class="flip-card locked">
+                                    <div class="flip-card-inner">
+                                        <div class="flip-card-front d-flex-center">
+                                            <i class="fa-solid fa-lock fa-3x locked-icon"></i>
+                                            <div class="dream-car-card">
+                                                <i class="fa-solid fa-car-side dream-car-icon"></i>
+                                                <span class="dream-car-label">Peugeot 3008</span>
+                                            </div>
+                                        </div>
+                                        <div class="flip-card-back d-flex-center text-center p-3">
+                                            <p>"O arabanın kontağını kendi maaşınla çevireceğin günlere çok az kaldı!"</p>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <!-- Stop 8: 95+ Net -->
+                        <div class="timeline-stop right mt-negative" data-required-net="95">
+                            <div class="stop-dot">95+</div>
+                            <div class="stop-content">
+                                <h3>Beraber Yaşayacağımız O Ev 🏠</h3>
+                                <div class="flip-card locked shadow-red">
+                                    <div class="flip-card-inner">
+                                        <div class="flip-card-front d-flex-center">
+                                            <i class="fa-solid fa-lock fa-3x locked-icon"></i>
+                                            <div class="unlocked-image" style="background-image: url('https://images.unsplash.com/photo-1512917774080-9991f1c4c750?auto=format&fit=crop&q=80&w=400');"></div>
+                                        </div>
+                                        <div class="flip-card-back d-flex-center text-center p-3">
+                                            <p>"Aynı şehre, aynı eve... Başardık sevgilim!"</p>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ÖSYM Simülatör Trigger -->
+                <div class="osym-trigger-container">
+                    <div class="osym-trigger-glow"></div>
+                    <button id="osym-trigger-btn" class="osym-trigger-btn">
+                        <i class="fa-solid fa-lock"></i>
+                        <span>Nihai Hedef: Sonucu Gör</span>
+                        <i class="fa-solid fa-star osym-star"></i>
+                    </button>
+                </div>
+            </section>
+
+            <!-- TAB 3: Kumbaram (Animated Piggy Bank) -->
+            <section id="kanban" class="tab-pane" style="display:none;">
+                <header class="tab-header d-flex-between align-center">
+                    <div>
+                        <h2>Soru Kumbarası</h2>
+                        <p class="text-gray">Yapamadığın soruları biriktir, parçala, yut!</p>
+                    </div>
+                    <button id="add-kanban-btn" class="primary-btn"><i class="fa-solid fa-plus"></i> Soru At</button>
+                </header>
+
+                <!-- Piggy Bank Section -->
+                <div class="piggy-bank-section">
+                    <div class="piggy-bank-wrapper">
+                        <div class="coin-drop-zone" id="coin-drop-zone"></div>
+                        <div class="piggy-bank" id="piggy-bank">
+                            <svg viewBox="0 0 300 220" class="piggy-svg">
+                                <ellipse cx="150" cy="130" rx="100" ry="70" class="piggy-body"/>
+                                <ellipse cx="70" cy="110" rx="45" ry="40" class="piggy-head"/>
+                                <ellipse cx="35" cy="115" rx="18" ry="14" class="piggy-snout"/>
+                                <circle cx="30" cy="113" r="3" class="piggy-nostril"/>
+                                <circle cx="40" cy="113" r="3" class="piggy-nostril"/>
+                                <circle cx="60" cy="100" r="5" class="piggy-eye"/>
+                                <circle cx="62" cy="99" r="2" class="piggy-eye-shine"/>
+                                <path d="M55 80 Q45 55 70 70" class="piggy-ear"/>
+                                <path d="M75 78 Q72 58 90 68" class="piggy-ear"/>
+                                <rect x="130" y="58" width="40" height="6" rx="3" class="piggy-slot"/>
+                                <rect x="90" y="185" width="18" height="25" rx="6" class="piggy-leg"/>
+                                <rect x="130" y="185" width="18" height="25" rx="6" class="piggy-leg"/>
+                                <rect x="170" y="185" width="18" height="25" rx="6" class="piggy-leg"/>
+                                <rect x="210" y="185" width="18" height="25" rx="6" class="piggy-leg"/>
+                                <path d="M250 120 Q270 100 265 130 Q260 150 270 135" class="piggy-tail" fill="none"/>
+                            </svg>
+                            <div class="piggy-fill-bar">
+                                <div class="piggy-fill-level" id="piggy-fill-level"></div>
+                            </div>
+                        </div>
+                        <div class="piggy-info">
+                            <span class="piggy-count" id="piggy-count">0</span> soru kumbarada
+                            <div class="piggy-fill-text" id="piggy-fill-text">%0 dolu</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Kanban Board -->
+                <div class="kanban-board">
+                    <div class="kanban-col" id="col-todo">
+                        <div class="col-header">
+                            <h3><i class="fa-solid fa-fire text-red"></i> Uğraşılan Sorular</h3>
+                            <span class="count-badge">0</span>
+                        </div>
+                        <div class="col-body" id="list-todo"></div>
+                    </div>
+                    <div class="kanban-col" id="col-done">
+                        <div class="col-header">
+                            <h3><i class="fa-solid fa-check-double text-green"></i> Anlaşıldı / Çözüldü</h3>
+                            <span class="count-badge">0</span>
+                        </div>
+                        <div class="col-body" id="list-done"></div>
+                    </div>
+                </div>
+
+                <!-- Kanban Add Modal -->
+                <div id="kanban-modal" class="modal-overlay hidden">
+                    <div class="modal-content glass-panel kanban-modal-wide">
+                        <h3 class="mb-3">Kumbaraya Soru At 🪙</h3>
+                        <textarea id="kanban-text" placeholder="Hangi soru kalıbında zorlandın? Örn: Türkçe mantık 3. soru..."></textarea>
+
+                        <!-- Soru Görseli -->
+                        <div class="mt-3 mb-3">
+                            <label class="d-block mb-1 text-sm text-gray"><i class="fa-solid fa-image text-red"></i> Soru Görseli (Ekran Görüntüsü)</label>
+                            <div class="kanban-image-upload" id="kanban-image-upload">
+                                <input type="file" id="kanban-image-input" accept="image/*" hidden>
+                                <div class="image-upload-area" id="image-upload-area">
+                                    <i class="fa-solid fa-cloud-arrow-up"></i>
+                                    <span>Görsel yükle veya tıkla</span>
+                                </div>
+                                <div id="image-preview" class="image-preview hidden">
+                                    <img id="image-preview-img" src="" alt="Soru görseli">
+                                    <button type="button" id="remove-image-btn" class="remove-image-btn"><i class="fa-solid fa-xmark"></i></button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Kaynak -->
+                        <div class="mt-3 mb-3">
+                            <label class="d-block mb-1 text-sm text-gray"><i class="fa-solid fa-book text-red"></i> Kaynak Takip</label>
+                            <input type="text" id="kanban-source" placeholder="Örn: KPSS Genel Yetenek 2024, Sayfa 45">
+                        </div>
+
+                        <div class="kanban-modal-row">
+                            <div class="kanban-modal-half">
+                                <label class="d-block mb-1 text-sm text-gray">Branş / Konu</label>
+                                <select id="kanban-branch" class="select-input">
+                                    <option value="Türkçe">Türkçe</option>
+                                    <option value="Matematik">Matematik</option>
+                                    <option value="Tarih">Tarih</option>
+                                    <option value="Coğrafya">Coğrafya</option>
+                                    <option value="Vatandaşlık">Vatandaşlık</option>
+                                    <option value="Diğer">Diğer</option>
+                                </select>
+                            </div>
+                            <div class="kanban-modal-half">
+                                <label class="d-block mb-1 text-sm text-gray">Zorluk Derecesi</label>
+                                <div class="tag-selector">
+                                    <label class="tag-btn easy"><input type="radio" name="difficulty" value="Kolay"> Kolay</label>
+                                    <label class="tag-btn medium"><input type="radio" name="difficulty" value="Orta" checked> Orta</label>
+                                    <label class="tag-btn hard"><input type="radio" name="difficulty" value="Zor"> Zor</label>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="d-flex justify-end gap-2 mt-3">
+                            <button id="cancel-kanban-btn" class="secondary-btn">İptal</button>
+                            <button id="save-kanban-btn" class="primary-btn">Kumbaraya At 🪙</button>
+                        </div>
+                    </div>
+                    <div class="glass-panel focus-insights-panel">
+                        <h3 class="panel-title"><i class="fa-solid fa-chart-column text-red"></i> Odak Raporu</h3>
+                        <div class="focus-insight-grid">
+                            <div class="focus-insight-card">
+                                <span class="focus-insight-label">Bugün</span>
+                                <strong id="focus-report-today">0 dk</strong>
+                            </div>
+                            <div class="focus-insight-card">
+                                <span class="focus-insight-label">Son 7 Gün</span>
+                                <strong id="focus-report-week">0 dk</strong>
+                            </div>
+                            <div class="focus-insight-card">
+                                <span class="focus-insight-label">En Verimli Saat</span>
+                                <strong id="focus-report-hour">--:00</strong>
+                            </div>
+                        </div>
+                        <div class="focus-ambience-stats mt-3" id="focus-ambience-stats"></div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- TAB 4: Focus Station -->
+            <section id="focus" class="tab-pane focus-layout" style="display:none; position: relative; overflow: hidden;">
+                <div class="focus-left glass-panel" style="position: relative; z-index: 2;">
+                    <!-- Top section: Timer + To-Do Side-by-Side -->
+                    <div class="focus-top-grid">
+                        <div class="timer-section">
+                            <div class="timer-mode-toggle mb-4">
+                                <button class="mode-btn active" data-mode="exam">130 Dk (Sınav)</button>
+                                <button class="mode-btn" data-mode="pomodoro">50 Dk (Pomodoro)</button>
+                            </div>
+                            <div class="timer-display-container">
+                                <svg class="timer-ring-svg" viewBox="0 0 300 300">
+                                    <circle class="timer-ring-bg" cx="150" cy="150" r="140"></circle>
+                                    <circle class="timer-ring-progress" id="timer-progress" cx="150" cy="150" r="140"></circle>
+                                </svg>
+                                <div class="timer-text" id="timer-text">130:00</div>
+                            </div>
+                            <div class="timer-controls mt-4 d-flex gap-3 justify-center">
+                                <button id="timer-start" class="timer-btn play"><i class="fa-solid fa-play"></i></button>
+                                <button id="timer-pause" class="timer-btn pause"><i class="fa-solid fa-pause"></i></button>
+                                <button id="timer-reset" class="timer-btn reset"><i class="fa-solid fa-arrow-rotate-left"></i></button>
+                            </div>
+                            <p class="text-gray text-center mt-3 text-sm" id="timer-status">Derin odaklanma başlasın...</p>
+                            <div class="exam-sim-controls mt-3">
+                                <button id="exam-sim-toggle-btn" class="secondary-btn btn-sm fluid">
+                                    <i class="fa-solid fa-expand"></i> Sınav Simülasyonunu Aç
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Integrated Tasks (LifeAt UX) -->
+                        <div class="focus-tasks-section glass-panel">
+                            <h4 class="text-center mb-3"><i class="fa-solid fa-list-check text-red"></i> Hedef Görevler</h4>
+                            <div id="focus-civan-gorev-list" class="video-gorev-list" style="max-height: 250px; overflow-y: auto;">
+                                <!-- Cloned from Civan tasks via JS -->
+                            </div>
+                            <div id="focus-civan-gorev-empty" class="text-center text-gray text-sm mt-3" style="display: none;">
+                                Tüm görevler tamam! 🎉
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="focus-right" style="position: relative; z-index: 2;">
+                    <div class="glass-panel section-flex focus-mixer-panel">
+                        <div class="focus-mixer-header mb-4">
+                            <h3><i class="fa-solid fa-sliders text-red"></i> Sanal Ortamlar</h3>
+                            <p class="text-gray text-sm">Bir ambiyans seç, arka plan canlansın; ses seviyesi ve seçimin aynı haliyle kaydedilsin.</p>
+                        </div>
+                        
+                        <div class="ambiance-cards-grid" id="ambiance-mixer-grid">
+                            <div class="amb-card mixer-card" data-scene-id="lofi-room" data-audio-id="audio-lofi" data-audio-engine="procedural-lofi" data-default-volume="0.58" data-bg-type="video" data-bg-effect="soft-glow" data-bg-src="./assets/ambience/lofi-study.mp4">
+                                <audio id="audio-lofi" preload="none"></audio>
+                                <i class="fa-solid fa-music"></i>
+                                <span>Lofi Oda</span>
+                                <small>Loş ışıklı anime masa atmosferi</small>
+                                <input type="range" class="volume-slider" min="0" max="1" step="0.01" value="0.5">
+                            </div>
+
+                            <div class="amb-card mixer-card" data-scene-id="rain-window" data-audio-id="audio-rain" data-default-volume="0.62" data-volume-boost="1.15" data-bg-type="video" data-bg-effect="rain" data-bg-src="./assets/ambience/rain-window.mp4">
+                                <audio id="audio-rain" src="./assets/audio/rain-heavy.ogg" data-fallback-src="./assets/audio/forest-night.ogg" loop></audio>
+                                <i class="fa-solid fa-cloud-rain"></i>
+                                <span>Yağmur / Pencere</span>
+                                <small>Koyu camda su izleri ve gece modu</small>
+                                <input type="range" class="volume-slider" min="0" max="1" step="0.01" value="0.5">
+                            </div>
+
+                            <div class="amb-card mixer-card" data-scene-id="cafe-blur" data-audio-id="audio-cafe" data-default-volume="0.56" data-volume-boost="1" data-bg-type="video" data-bg-effect="warm-blur" data-bg-src="./assets/ambience/cafe-colorful.mp4">
+                                <audio id="audio-cafe" src="./assets/audio/coffee-shop.ogg" data-fallback-src="./assets/audio/rain-heavy.ogg" loop></audio>
+                                <i class="fa-solid fa-mug-hot"></i>
+                                <span>Kafe</span>
+                                <small>Hafif blur ile sıcak kahve dükkanı hissi</small>
+                                <input type="range" class="volume-slider" min="0" max="1" step="0.01" value="0.5">
+                            </div>
+
+                            <div class="amb-card mixer-card" data-scene-id="forest-night" data-audio-id="audio-forest" data-audio-engine="hybrid-forest" data-default-volume="0.86" data-volume-boost="1.7" data-bg-type="video" data-bg-effect="forest" data-bg-src="./assets/ambience/forest-dark.mp4">
+                                <audio id="audio-forest" src="./assets/audio/forest-night.ogg" data-fallback-src="./assets/audio/rain-heavy.ogg" loop></audio>
+                                <i class="fa-solid fa-tree"></i>
+                                <span>Orman</span>
+                                <small>Rüzgarlı karanlık orman derinliği</small>
+                                <input type="range" class="volume-slider" min="0" max="1" step="0.01" value="0.5">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- TAB 5: Badges -->
+            <section id="badges" class="tab-pane" style="display:none;">
+                <header class="tab-header text-center">
+                    <h2><i class="fa-solid fa-trophy text-yellow"></i> Başarı Rozetleri</h2>
+                    <p class="text-gray">Hedeflerini tamamla, rozetleri topla, seviye atla!</p>
+                </header>
+                <!-- XP & Level Bar -->
+                <div class="glass-panel xp-panel mb-4">
+                    <div class="xp-header">
+                        <div class="xp-level">
+                            <span class="level-icon">⭐</span>
+                            <span>Seviye <strong id="xp-level-display">1</strong></span>
+                        </div>
+                        <div class="xp-text" id="xp-text">0 / 100 XP</div>
+                    </div>
+                    <div class="xp-bar">
+                        <div class="xp-bar-fill" id="xp-bar-fill" style="width:0%"></div>
+                    </div>
+                    <div class="xp-total text-gray text-sm mt-2">Toplam: <span id="xp-total-display">0</span> XP</div>
+                </div>
+                <!-- Badge Grid -->
+                <div class="badge-grid" id="badge-grid"></div>
+            </section>
+
+            <!-- Exam Result Modal -->
+            <div id="exam-modal" class="modal-overlay hidden">
+                <div class="modal-content glass-panel">
+                    <h3 class="mb-3"><i class="fa-solid fa-file-circle-plus text-red"></i> Deneme Sonucu Ekle</h3>
+                    <div class="exam-form-grid">
+                        <div class="exam-field">
+                            <label>Türkçe</label>
+                            <input type="number" id="exam-turkce" min="0" max="40" placeholder="Net">
+                        </div>
+                        <div class="exam-field">
+                            <label>Matematik</label>
+                            <input type="number" id="exam-mat" min="0" max="40" placeholder="Net">
+                        </div>
+                        <div class="exam-field">
+                            <label>Tarih</label>
+                            <input type="number" id="exam-tarih" min="0" max="30" placeholder="Net">
+                        </div>
+                        <div class="exam-field">
+                            <label>Coğrafya</label>
+                            <input type="number" id="exam-cog" min="0" max="30" placeholder="Net">
+                        </div>
+                        <div class="exam-field">
+                            <label>Vatandaşlık</label>
+                            <input type="number" id="exam-vat" min="0" max="30" placeholder="Net">
+                        </div>
+                        <div class="exam-field total-field">
+                            <label>Toplam Net</label>
+                            <div class="exam-total" id="exam-total">0</div>
+                        </div>
+                    </div>
+                    <div class="exam-field mt-3">
+                        <label>Tarih</label>
+                        <input type="date" id="exam-date">
+                    </div>
+                    <div class="d-flex justify-end gap-2 mt-3">
+                        <button id="cancel-exam-btn" class="secondary-btn">İptal</button>
+                        <button id="save-exam-btn" class="primary-btn">Kaydet</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Daily Task Add Modal -->
+            <div id="task-modal" class="modal-overlay hidden">
+                <div class="modal-content glass-panel">
+                    <h3 class="mb-3"><i class="fa-solid fa-list-check text-red"></i> Yeni Görev Ekle</h3>
+                    <input type="text" id="task-text-input" placeholder="Örn: 30 Türkçe sorusu çöz">
+                    <div class="mt-3">
+                        <label class="d-block mb-1 text-sm text-gray">Tekrar Türü</label>
+                        <select id="task-recurrence-input" class="select-input">
+                            <option value="none">Tek seferlik</option>
+                            <option value="daily">Her gün</option>
+                            <option value="weekly">Haftalık</option>
+                        </select>
+                    </div>
+                    <div class="mt-3 hidden" id="task-recurrence-day-wrap">
+                        <label class="d-block mb-1 text-sm text-gray">Haftalık Gün</label>
+                        <select id="task-recurrence-day-input" class="select-input">
+                            <option value="1">Pazartesi</option>
+                            <option value="2">Salı</option>
+                            <option value="3">Çarşamba</option>
+                            <option value="4">Perşembe</option>
+                            <option value="5">Cuma</option>
+                            <option value="6">Cumartesi</option>
+                            <option value="0">Pazar</option>
+                        </select>
+                    </div>
+                    <div class="d-flex justify-end gap-2 mt-3">
+                        <button id="cancel-task-btn" class="secondary-btn">İptal</button>
+                        <button id="save-task-btn" class="primary-btn">Ekle</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ÖSYM Yerleştirme Sonuç Modalı -->
+            <div id="osym-modal" class="osym-modal-overlay hidden">
+                <div class="osym-modal-content">
+                    <button id="osym-close-btn" class="osym-close-btn"><i class="fa-solid fa-xmark"></i></button>
+                    <div class="osym-result-card">
+                        <div class="osym-logo">
+                            <div class="osym-logo-icon"><i class="fa-solid fa-landmark-dome"></i></div>
+                            <div class="osym-logo-text">T.C. ÖLÇME, SEÇME VE YERLEŞTİRME MERKEZİ</div>
+                        </div>
+                        <div class="osym-divider"></div>
+                        <div class="osym-result-badge"><i class="fa-solid fa-circle-check"></i></div>
+                        <h1 class="osym-result-title">Tebrikler!</h1>
+                        <p class="osym-result-subtitle">Tercihleriniz Doğrultusunda</p>
+                        <div class="osym-result-highlight">
+                            <i class="fa-solid fa-award"></i>
+                            Memur Kadrosuna Yerleştirildiniz!
+                        </div>
+                        <div class="osym-details">
+                            <div class="osym-detail-row">
+                                <span class="osym-detail-label">Aday:</span>
+                                <span class="osym-detail-value">Narin</span>
+                            </div>
+                            <div class="osym-detail-row">
+                                <span class="osym-detail-label">Sınav Türü:</span>
+                                <span class="osym-detail-value">KPSS P3</span>
+                            </div>
+                            <div class="osym-detail-row">
+                                <span class="osym-detail-label">Sonuç:</span>
+                                <span class="osym-detail-value osym-success">YERLEŞTİ ✓</span>
+                            </div>
+                        </div>
+                        <p class="osym-motivation">"Bu sonuç, her erken kalkışın, her çözülen sorunun, her gözyaşının karşılığıdır. Başardın!" 🎓</p>
+                    </div>
+                    <div id="osym-confetti-container" class="osym-confetti-container"></div>
+                </div>
+            </div>
+
+            <!-- Koç Girişi Button -->
+            <button id="koc-giris-btn" class="koc-giris-btn" title="Koç Girişi">
+                <i class="fa-solid fa-lock"></i> Koç Girişi
+            </button>
+        </main>
+    </div>
+
+    <div id="exam-sim-overlay" class="exam-sim-overlay hidden">
+        <div class="exam-sim-overlay-content">
+            <div class="exam-sim-title"><i class="fa-solid fa-user-shield"></i> Sınav Simülasyonu Aktif</div>
+            <p>Bildirimleri kapat, yalnızca sorulara odaklan.</p>
+            <button id="exam-sim-exit-btn" class="secondary-btn btn-sm">Simülasyondan Çık</button>
+        </div>
+    </div>
+
+    <!-- Main Logic -->
+    <script src="script.js?v=20260314f"></script>
+</body>
+</html>
