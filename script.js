@@ -2753,7 +2753,7 @@ function initCoachPanel() {
                 }
             } else if (auth.reason === 'api_offline') {
                 if (passwordInfo) {
-                    passwordInfo.innerText = 'Sunucuya ulaÅŸÄ±lamadÄ±. CanlÄ± yayÄ±nda ise Vercel ortam deÄŸiÅŸkenlerini ve /api fonksiyonlarÄ±nÄ± kontrol et.';
+                    passwordInfo.innerText = 'Sunucuya ulaşılamadı. Canlı yayında ise Vercel ortam değişkenlerini ve /api fonksiyonlarını kontrol et.';
                     passwordInfo.classList.remove('hidden');
                 }
             } else if (passwordError) {
@@ -2861,7 +2861,18 @@ async function apiCall(path, method, body, options) {
         }
         var res = await fetch(API_BASE + path, opts);
         if (timeoutId) clearTimeout(timeoutId);
-        if (!res.ok) throw new Error('API error ' + res.status);
+        if (!res.ok) {
+            // 4xx sunucunun ayakta olduğunu gösterir: sadece o uç nokta yok ya da istek hatalı.
+            // Bu durumda tüm API'yi kapalı işaretleyip diğer çağrıları da bekletmiyoruz.
+            if (res.status >= 500) {
+                API_AVAILABLE = false;
+                API_LAST_FAILURE_AT = Date.now();
+            } else {
+                API_AVAILABLE = true;
+                API_LAST_FAILURE_AT = 0;
+            }
+            return null;
+        }
         API_AVAILABLE = true;
         API_LAST_FAILURE_AT = 0;
         return await res.json();
@@ -2877,11 +2888,12 @@ async function authenticateCoachPassword(password) {
     var result = await apiCall('/koc/login', 'POST', { password: password }, { force: true });
     if (result && result.ok === true) return { ok: true };
     if (result && result.reason === 'blocked') return { ok: false, reason: 'blocked', blockedUntil: result.blockedUntil || '' };
-    if (API_AVAILABLE === false) {
-        if (password === OFFLINE_COACH_PASSWORD) return { ok: true, reason: 'offline_mode' };
-        return { ok: false, reason: 'api_offline' };
-    }
-    return { ok: false, reason: 'invalid_password' };
+    // Sunucu geçerli bir cevap döndüyse şifre gerçekten yanlıştır.
+    if (result) return { ok: false, reason: 'invalid_password' };
+
+    // Cevap yok: ağ hatası, eksik /api fonksiyonu ya da 5xx. Yerel yedek şifreye izin ver.
+    if (password === OFFLINE_COACH_PASSWORD) return { ok: true, reason: 'offline_mode' };
+    return { ok: false, reason: 'api_offline' };
 }
 
 // ======================== Welcome Screen (Feature 5) ========================
