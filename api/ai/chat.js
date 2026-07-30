@@ -2,8 +2,11 @@
 
 const OPENAI_BASE_URL = process.env.OPENAI_BASE_URL || 'https://api.openai.com/v1';
 const OPENAI_MODEL = process.env.OPENAI_MODEL || 'gpt-4.1-mini';
+const GOOGLE_BASE_URL = process.env.GOOGLE_BASE_URL || 'https://generativelanguage.googleapis.com/v1beta';
+const GOOGLE_MODEL = process.env.GOOGLE_MODEL || 'gemini-2.5-flash';
 const APP_TIME_ZONE = process.env.P3_TIME_ZONE || 'Europe/Istanbul';
 const EXAM_TARGET_DATE = process.env.P3_EXAM_TARGET_DATE || '2026-07-14';
+const PROVIDER_TIMEOUT_MS = 25000;
 
 module.exports = async function handler(req, res) {
     res.setHeader('Cache-Control', 'no-store');
@@ -33,32 +36,91 @@ module.exports = async function handler(req, res) {
         });
     }
 
-    const apiKey = process.env.OPENAI_API_KEY || '';
-    if (!apiKey) {
+    const openAiKey = process.env.OPENAI_API_KEY || '';
+    const googleKey = process.env.GOOGLE_API_KEY || '';
+
+    if (!openAiKey && !googleKey) {
         return res.status(200).json({
             ok: true,
             mode: 'fallback',
-            reason: 'missing_openai_key',
+            reason: 'missing_provider_keys',
             reply: buildNaturalFallback(message, history)
         });
     }
 
+    // Java tarafındaki AiChatController gibi: önce OpenAI, başarısızsa Gemini.
+    const systemPrompt = buildSanalCivanPrompt(body);
+    const result = { ok: true };
+    let openAiAttempt = null;
+    let geminiAttempt = null;
+
+    if (openAiKey) {
+        openAiAttempt = await callOpenAi(openAiKey, systemPrompt, history, message);
+        if (openAiAttempt.success) {
+            return res.status(200).json({
+                ok: true,
+                mode: 'openai',
+                reply: normalizeConversationalReply(openAiAttempt.reply, message, history)
+            });
+        }
+    }
+
+    if (googleKey) {
+        geminiAttempt = await callGemini(googleKey, systemPrompt, history, message);
+        if (geminiAttempt.success) {
+            return res.status(200).json({
+                ok: true,
+                mode: 'gemini',
+                reply: normalizeConversationalReply(geminiAttempt.reply, message, history)
+            });
+        }
+    }
+
+    // Her iki sağlayıcı da elendi; sohbet yine de kopmasın diye yedek cevaba düşüyoruz.
+    result.mode = 'fallback';
+    result.reply = buildNaturalFallback(message, history);
+    if (openAiAttempt && !openAiAttempt.success) {
+        result.openaiStatus = openAiAttempt.status;
+        result.openaiErrorMessage = openAiAttempt.errorMessage;
+    }
+    if (geminiAttempt && !geminiAttempt.success) {
+        result.geminiStatus = geminiAttempt.status;
+        result.geminiErrorMessage = geminiAttempt.errorMessage;
+    }
+    if (!openAiKey) result.reason = 'missing_openai_key';
+    else if (!googleKey) result.reason = 'missing_google_key';
+    return res.status(200).json(result);
+};
+
+async function fetchWithTimeout(url, options) {
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    let timeoutId = null;
+    const opts = Object.assign({}, options);
+    if (controller) {
+        opts.signal = controller.signal;
+        timeoutId = setTimeout(function () { controller.abort(); }, PROVIDER_TIMEOUT_MS);
+    }
+    try {
+        return await fetch(url, opts);
+    } finally {
+        if (timeoutId) clearTimeout(timeoutId);
+    }
+}
+
+async function callOpenAi(apiKey, systemPrompt, history, message) {
     try {
         const payload = {
             model: OPENAI_MODEL,
             temperature: 0.7,
             max_tokens: 280,
-            messages: [
-                { role: 'system', content: buildSanalCivanPrompt(body) }
-            ]
+            messages: [{ role: 'system', content: systemPrompt }]
         };
-
         history.forEach(function (turn) {
             payload.messages.push({ role: turn.role, content: turn.content });
         });
         payload.messages.push({ role: 'user', content: message });
 
-        const response = await fetch(OPENAI_BASE_URL.replace(/\/$/, '') + '/chat/completions', {
+        const response = await fetchWithTimeout(OPENAI_BASE_URL.replace(/\/$/, '') + '/chat/completions', {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
@@ -69,36 +131,79 @@ module.exports = async function handler(req, res) {
 
         const text = await response.text();
         if (!response.ok) {
-            return res.status(200).json({
-                ok: true,
-                mode: 'fallback',
-                status: response.status,
-                errorMessage: safeErrorMessage(text),
-                reply: buildNaturalFallback(message, history)
-            });
+            return { success: false, status: response.status, errorMessage: safeErrorMessage(text) };
         }
 
         const json = safeJsonParse(text);
-        const reply = (((json || {}).choices || [])[0] || {}).message
-            ? ((((json || {}).choices || [])[0] || {}).message.content || '').trim()
-            : '';
-
-        const normalized = normalizeConversationalReply(reply, message, history);
-        return res.status(200).json({
-            ok: true,
-            mode: 'openai',
-            reply: normalized
-        });
+        const choice = (((json || {}).choices || [])[0] || {});
+        const reply = choice.message ? String(choice.message.content || '').trim() : '';
+        if (!reply) {
+            return { success: false, status: response.status, errorMessage: 'OpenAI boş cevap döndü.' };
+        }
+        return { success: true, reply: reply };
     } catch (error) {
-        return res.status(200).json({
-            ok: true,
-            mode: 'fallback_exception',
-            errorType: error && error.name ? error.name : 'Error',
-            errorMessage: error && error.message ? error.message : 'Bilinmeyen hata',
-            reply: buildNaturalFallback(message, history)
-        });
+        return { success: false, status: 0, errorMessage: describeError(error) };
     }
-};
+}
+
+async function callGemini(apiKey, systemPrompt, history, message) {
+    try {
+        const payload = {
+            contents: [{ parts: [{ text: buildGeminiPrompt(systemPrompt, history, message) }] }],
+            generationConfig: { temperature: 0.4, maxOutputTokens: 520 }
+        };
+
+        const url = GOOGLE_BASE_URL.replace(/\/$/, '') + '/models/' + encodeURIComponent(GOOGLE_MODEL) +
+            ':generateContent?key=' + encodeURIComponent(apiKey);
+
+        const response = await fetchWithTimeout(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        });
+
+        const text = await response.text();
+        if (!response.ok) {
+            return { success: false, status: response.status, errorMessage: safeErrorMessage(text) };
+        }
+
+        const json = safeJsonParse(text);
+        const parts = ((((json || {}).candidates || [])[0] || {}).content || {}).parts;
+        let reply = '';
+        if (Array.isArray(parts)) {
+            parts.forEach(function (part) {
+                if (part && part.text) reply += part.text;
+            });
+        }
+        reply = reply.trim();
+        if (!reply) {
+            return { success: false, status: response.status, errorMessage: 'Gemini boş cevap döndü.' };
+        }
+        return { success: true, reply: reply };
+    } catch (error) {
+        return { success: false, status: 0, errorMessage: describeError(error) };
+    }
+}
+
+// Gemini tek bir metin bloğu beklediği için sistem promptu, geçmiş ve son mesajı birleştiriyoruz.
+function buildGeminiPrompt(systemPrompt, history, message) {
+    let prompt = systemPrompt + '\n\n';
+    if (history.length) {
+        prompt += 'Son sohbet geçmişi:\n';
+        history.forEach(function (turn) {
+            const speaker = turn.role === 'assistant' ? 'Sanal Civan' : 'Narin';
+            prompt += '- ' + speaker + ': ' + turn.content + '\n';
+        });
+        prompt += '\n';
+    }
+    prompt += 'Kullanıcının son mesajı:\n' + message;
+    return prompt;
+}
+
+function describeError(error) {
+    if (error && error.name === 'AbortError') return 'Sağlayıcı zaman aşımına uğradı.';
+    return error && error.message ? error.message : 'Bilinmeyen hata';
+}
 
 function parseBody(body) {
     if (!body) return {};
@@ -198,8 +303,40 @@ function buildSanalCivanPrompt(body) {
         'Ders sorularında kısa, stratejik, zekice ve motive edici cevap ver. Çok uzatma.',
         'Hayal ettikleri aynı şehirdeki hayatı, kırmızı Peugeot 3008\'i veya kendi evlerini gerekirse çok hafif hatırlat.',
         'Bugünün tarihi ' + formatTurkishDate(todayIso) + '. Zamana bağlı sorularda bu tarihi esas al.',
-        'Narin\'in mevcut ruh hali: ' + moodLabel + '.'
-    ].join(' ');
+        'Narin\'in mevcut ruh hali: ' + moodLabel + '.',
+        buildContextLine(body, todayIso)
+    ].filter(Boolean).join(' ');
+}
+
+// Frontend net, odak dakikası, bekleyen görev ve günlük hedefi gönderiyor;
+// Java tarafındaki gibi bunları prompt'a taşıyoruz ki cevaplar Narin'in gerçek durumuna dayansın.
+function buildContextLine(body, todayIso) {
+    const context = (body || {}).context;
+    if (!context || typeof context !== 'object') return '';
+
+    const parts = [
+        'Net=' + numberOrZero(context.currentNet),
+        'ToplamOdakDakika=' + numberOrZero(context.totalFocusMinutes),
+        'BekleyenGörev=' + numberOrZero(context.pendingTaskCount)
+    ];
+
+    const coachGoal = String(context.coachGoal || '').trim();
+    if (coachGoal) parts.push('GünlükHedef=' + coachGoal.slice(0, 300));
+
+    const examDate = String(context.examDate || EXAM_TARGET_DATE).slice(0, 10);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(examDate)) {
+        parts.push('SınavTarihi=' + examDate);
+        // Hedef tarih geçtiyse negatif gün göndermek yerine durumu açıkça belirtiyoruz.
+        const daysLeft = diffDays(todayIso, examDate);
+        parts.push(daysLeft >= 0 ? 'KalanGün=' + daysLeft : 'HedefTarihGeçmiş=true');
+    }
+
+    return 'Bağlam: ' + parts.join(', ') + '. Bu verileri sadece gerektiğinde, doğal bir şekilde kullan; rapor gibi sıralama.';
+}
+
+function numberOrZero(value) {
+    const num = Number(value);
+    return Number.isFinite(num) ? num : 0;
 }
 
 function cleanReply(text) {
